@@ -382,3 +382,27 @@
 
 - Day1 验收标准“App 可启动，进入聊天页空状态”已完成。
 - 工程结构已从普通 Android Demo 调整为 `app` Android 壳 + `shared` KMP/CMP 模块，更适合后续继续实现 Day2 聊天页面与 Mock 流程。
+
+### 2026-06-03 Day2 聊天页面与 Mock 流程
+
+已完成内容：
+
+- 在 `shared` 模块中新增 `ChatUiState` 和 `ChatSession`，承载输入框内容、消息列表和错误提示状态。
+- 实现空文本不可发送，避免产生无效消息。
+- 实现底部输入区文本输入和发送按钮状态联动。
+- 发送后立即添加用户消息，并追加 Mock AI 文本回复。
+- 实现 Mock 失败路径：输入包含“失败”时展示失败态 AI 消息和错误提示。
+- 使用 Compose Multiplatform 实现可滚动消息列表。
+- 实现用户消息和 AI 消息的左右区分、气泡样式和长文本换行展示。
+- 将 Day2 发送流程抽为可测试逻辑，并新增 `ChatSessionTest` 覆盖空文本、成功 Mock 回复和失败态。
+- 更新 README 中 Day2 状态。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day2 验收标准“不接 API 也能演示输入、发送、上屏和滚动”已完成。
+- 当前回复仍为本地 Mock，后续 Day3 可将 `ChatSession` 的回复生成逻辑替换为远端 `ChatEngine`。
