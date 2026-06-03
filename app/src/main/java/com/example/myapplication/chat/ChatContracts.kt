@@ -26,6 +26,11 @@ enum class Reaction {
     DISLIKED,
 }
 
+fun ChatMessage.withReaction(selected: Reaction): ChatMessage {
+    val nextReaction = if (reaction == selected) Reaction.NONE else selected
+    return copy(reaction = nextReaction)
+}
+
 enum class HandPreference {
     LEFT,
     RIGHT,
