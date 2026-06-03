@@ -351,3 +351,34 @@
 - 端智能默认采用左右手识别。
 - 当前阶段不创建工程代码，只完成产品需求文档和排期文档。
 
+## 8. 已完成进度记录
+
+### 2026-06-03 Day1 工程搭建与方案确认
+
+已完成内容：
+
+- 使用 Git 管理当前项目，并创建开发分支 `codex/day1-demo`。
+- 保留 Android `app` 模块作为可运行入口，完成基础 Debug APK 构建验证。
+- 新增 `shared` 模块，使用 KMP + CMP 承载公共 UI、聊天数据模型和业务接口。
+- 建立 `shared/src/commonMain`、`shared/src/commonTest` 等 KMP 分层目录。
+- 将聊天页空状态、标题区和输入区迁移为 Compose Multiplatform UI。
+- 定义核心模型与接口骨架：`ChatMessage`、`ChatEngine`、`ChatRepository`、`MessageStore`、`HandPreferenceDetector`。
+- 按测试驱动方式补充聊天契约测试，覆盖默认互动状态、点赞点踩互斥、重复点击取消和消息内容保持不变。
+- 更新 README，说明 `app` + `shared` 工程结构、运行方式和测试方式。
+- 补充 Git 忽略规则，避免提交 `shared/build` 等构建产物。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+对应提交：
+
+- `da1f24b Complete day1 demo setup`
+- `0ce81d0 Add day1 chat contract tests`
+- `8d32715 Split KMP CMP shared module`
+
+当前状态：
+
+- Day1 验收标准“App 可启动，进入聊天页空状态”已完成。
+- 工程结构已从普通 Android Demo 调整为 `app` Android 壳 + `shared` KMP/CMP 模块，更适合后续继续实现 Day2 聊天页面与 Mock 流程。
