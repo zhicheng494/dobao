@@ -1,0 +1,26 @@
+# AI 智能助手
+
+训练营 Android Demo，目标是仿照豆包 App 主会话聊天界面，实现简易 AI 聊天助手。
+
+## Day1 完成内容
+
+- Android 工程保持可运行，入口为 `MainActivity`。
+- 首屏从默认 Hello World 调整为聊天页空状态。
+- 配置基础标题区、空状态和底部文本输入区。
+- 定义聊天核心模型与接口骨架：`ChatMessage`、`ChatEngine`、`ChatRepository`、`MessageStore`、`HandPreferenceDetector`。
+- 使用 Git 管理仓库，当前阶段避免提交构建产物和本地配置。
+
+## 运行方式
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+构建成功后可通过 Android Studio 或 adb 安装 `app-debug.apk` 进行体验。
+
+## 后续计划
+
+- Day2：实现消息列表、消息气泡、输入发送和 Mock AI 回复。
+- Day3：接入远端大模型文本对话，支持连续追问。
+- Day4：接入本地持久化，完成复制、点赞、点踩。
+- Day5 以后：继续打磨 UI，并完成端智能最小闭环。

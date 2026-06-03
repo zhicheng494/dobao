@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">AI 智能助手</string>
+    <string name="chat_title">AI 智能助手</string>
+    <string name="chat_subtitle">随时开始一次新的对话</string>
+    <string name="chat_empty_title">今天想聊点什么？</string>
+    <string name="chat_empty_description">输入问题后，消息会进入聊天列表；后续会接入 Mock 回复、远端大模型和历史记录。</string>
+    <string name="chat_input_hint">给 AI 智能助手发送消息</string>
+    <string name="chat_send">发送</string>
+</resources>
