@@ -1,14 +1,9 @@
-package com.example.myapplication
+package com.example.myapplication.chat
 
-import com.example.myapplication.chat.ChatMessage
-import com.example.myapplication.chat.ChatRole
-import com.example.myapplication.chat.Reaction
-import com.example.myapplication.chat.withReaction
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
-import org.junit.Assert.*
-
-class ExampleUnitTest {
+class ChatContractsTest {
     @Test
     fun newMessageDefaultsToNoReaction() {
         val message = ChatMessage(
