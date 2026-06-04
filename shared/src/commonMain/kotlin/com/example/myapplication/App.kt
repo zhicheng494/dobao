@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,16 +35,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.chat.ChatEngine
 import com.example.myapplication.chat.ChatMessage
 import com.example.myapplication.chat.ChatRole
 import com.example.myapplication.chat.ChatSession
 import com.example.myapplication.chat.ChatUiState
 import com.example.myapplication.chat.MessageStatus
+import kotlinx.coroutines.launch
 
 @Composable
-fun ChatApp() {
-    val session = remember { ChatSession() }
-    var uiState by remember { mutableStateOf(session.state) }
+fun ChatApp(chatEngine: ChatEngine) {
+    var uiState by remember { mutableStateOf(ChatUiState()) }
+    val session = remember(chatEngine) {
+        ChatSession(
+            chatEngine = chatEngine,
+            onStateChanged = { uiState = it },
+        )
+    }
+    val coroutineScope = rememberCoroutineScope()
 
     MaterialTheme {
         Surface(
@@ -82,8 +91,9 @@ fun ChatApp() {
                         uiState = session.state
                     },
                     onSend = {
-                        session.send()
-                        uiState = session.state
+                        coroutineScope.launch {
+                            session.send()
+                        }
                     },
                 )
             }
@@ -140,7 +150,7 @@ private fun EmptyChatState() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "输入问题后，消息会进入聊天列表；当前使用 Mock 回复，后续会接入远端大模型和历史记录。",
+            text = "输入问题后，消息会进入聊天列表；已支持远端大模型配置，未配置 API 时使用 Mock 回复兜底。",
             color = Color(0xFF646A73),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,

@@ -406,3 +406,28 @@
 
 - Day2 验收标准“不接 API 也能演示输入、发送、上屏和滚动”已完成。
 - 当前回复仍为本地 Mock，后续 Day3 可将 `ChatSession` 的回复生成逻辑替换为远端 `ChatEngine`。
+
+### 2026-06-04 Day3 远端大模型文本对话
+
+已完成内容：
+
+- 将 Day2 的 Mock 回复流程抽象为 `ChatEngine` 驱动，`ChatSession` 不再直接依赖固定 Mock 函数。
+- 新增 `MockChatEngine` 作为未配置 API 时的本地兜底。
+- 实现 Android 侧 `OpenAiCompatibleChatEngine`，支持 OpenAI 兼容 Chat Completions 请求格式。
+- 从 `local.properties` 读取 `ai.api.url`、`ai.api.key`、`ai.api.model`，并通过 `BuildConfig` 注入 App。
+- 增加 `INTERNET` 权限，允许 Android App 发起远端请求。
+- 支持最近 N 条上下文传入远端引擎，用于连续追问。
+- 增加发送中状态，发送期间按钮不可重复点击，AI 气泡显示“正在思考...”。
+- 处理鉴权失败、HTTP 失败、超时、网络异常和空回复，并在 UI 中展示失败态。
+- 新增 `ChatSessionTest` 用例，覆盖远端引擎上下文裁剪和回复替换。
+- 更新 README，说明本地 API 配置方式，并强调 API key 不进入 Git 仓库。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day3 工程能力已具备：配置真实 `ai.api.*` 后可走远端大模型；未配置时自动使用 Mock 兜底。
+- 因当前仓库不能提交 API key，真实 API 联调需要在本机 `local.properties` 中填入有效接口、key 和模型名后进行。

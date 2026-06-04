@@ -30,9 +30,21 @@
 .\gradlew.bat :shared:testAndroidHostTest
 ```
 
+## 远端模型配置
+
+在本机 `local.properties` 中配置 OpenAI 兼容的 Chat Completions 接口：
+
+```properties
+ai.api.url=https://example.com/v1/chat/completions
+ai.api.key=your_api_key
+ai.api.model=your_model_name
+```
+
+`local.properties` 已被 Git 忽略。三项任意缺失时，App 会自动使用 Mock 回复兜底。
+
 ## 后续计划
 
 - Day2：已实现消息列表、消息气泡、输入发送和 Mock AI 回复。
-- Day3：接入远端大模型文本对话，支持连续追问。
+- Day3：已接入可配置远端大模型文本对话，支持最近上下文和 Mock 兜底。
 - Day4：接入本地持久化，完成复制、点赞、点踩。
 - Day5 以后：继续打磨 UI，并完成端智能最小闭环。

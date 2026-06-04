@@ -1,5 +1,6 @@
 package com.example.myapplication.chat
 
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,7 +9,7 @@ import kotlin.test.assertTrue
 
 class ChatSessionTest {
     @Test
-    fun blankInputCannotSend() {
+    fun blankInputCannotSend() = runBlocking {
         val session = ChatSession()
 
         session.updateInput("   ")
@@ -19,7 +20,7 @@ class ChatSessionTest {
     }
 
     @Test
-    fun sendAddsUserMessageAndMockAssistantReply() {
+    fun sendAddsUserMessageAndMockAssistantReply() = runBlocking {
         val session = ChatSession()
 
         session.updateInput("介绍一下这个项目")
@@ -37,7 +38,7 @@ class ChatSessionTest {
     }
 
     @Test
-    fun mockFailureKeepsUserMessageAndShowsFailedAssistantMessage() {
+    fun mockFailureKeepsUserMessageAndShowsFailedAssistantMessage() = runBlocking {
         val session = ChatSession()
 
         session.updateInput("模拟失败")
@@ -49,5 +50,28 @@ class ChatSessionTest {
         assertEquals(ChatRole.ASSISTANT, session.state.messages[1].role)
         assertEquals(MessageStatus.FAILED, session.state.messages[1].status)
         assertEquals("AI 回复失败，请稍后重试", session.state.errorMessage)
+    }
+
+    @Test
+    fun sendPassesRecentContextToChatEngine() = runBlocking {
+        var capturedContext = emptyList<ChatMessage>()
+        val session = ChatSession(
+            chatEngine = object : ChatEngine {
+                override suspend fun generateReply(context: List<ChatMessage>): Result<String> {
+                    capturedContext = context
+                    return Result.success("远端回复")
+                }
+            },
+            maxContextMessages = 3,
+        )
+
+        session.updateInput("第一轮")
+        session.send()
+        session.updateInput("第二轮")
+        session.send()
+
+        assertEquals(3, capturedContext.size)
+        assertEquals("远端回复", session.state.messages.last().content)
+        assertEquals("第二轮", capturedContext.last().content)
     }
 }
