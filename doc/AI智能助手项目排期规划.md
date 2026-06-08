@@ -431,3 +431,25 @@
 
 - Day3 工程能力已具备：配置真实 `ai.api.*` 后可走远端大模型；未配置时自动使用 Mock 兜底。
 - 因当前仓库不能提交 API key，真实 API 联调需要在本机 `local.properties` 中填入有效接口、key 和模型名后进行。
+### 2026-06-08 Day4 本地持久化与互动能力
+
+已完成内容：
+
+- 采用 TDD 方式新增 `ChatPersistenceTest`，覆盖历史加载、消息保存、失败消息保存、点赞点踩互斥持久化、重新回复顺序和非法重新回复拦截。
+- 在 shared common 层扩展 `ChatSession`，支持 `loadHistory()`、`toggleReaction()` 和 `regenerate()`，并通过 `MessageStore` 保存用户消息、AI 消息和互动状态。
+- 新增 `InMemoryMessageStore`，用于 common 测试和无平台存储时的兜底，保持 KMP/CMP 可迁移结构。
+- Android 端新增 `AndroidMessageStore`，使用 `SharedPreferences` + JSON 持久化单会话消息，支持 App 重启后恢复历史。
+- `MainActivity` 接入 Android 剪贴板，AI 消息操作区支持复制消息文本。
+- Compose UI 增加 AI 消息操作区，支持复制、点赞、点踩和重新回复。
+- 重新回复复用原 AI 消息 id 和位置，不追加错序消息；失败时保存失败态，成功时替换为新回复。
+- 整理 README，补充 Day4 已完成能力和验证方式。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day4 验收项“kill app 后再次打开仍能查看历史聊天”“点赞、点踩状态重启后仍保留”“复制功能可用”“重新回复不会破坏上下文顺序”已在代码路径中完成。
+- 当前持久化使用轻量 Android 本地实现，后续如需要 SQLDelight，可在不改 `ChatSession` 和 UI 调用方式的前提下替换 `MessageStore` 实现。

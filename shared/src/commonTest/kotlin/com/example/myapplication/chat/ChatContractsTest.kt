@@ -9,7 +9,7 @@ class ChatContractsTest {
         val message = ChatMessage(
             id = "m1",
             role = ChatRole.ASSISTANT,
-            content = "你好，我是 AI 智能助手。",
+            content = "hello",
             createdAtMillis = 1L,
         )
 
@@ -51,7 +51,7 @@ class ChatContractsTest {
         return ChatMessage(
             id = "a1",
             role = ChatRole.ASSISTANT,
-            content = "这是一个测试回复。",
+            content = "test reply",
             reaction = reaction,
             createdAtMillis = 1L,
         )

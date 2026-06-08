@@ -49,6 +49,33 @@ interface MessageStore {
     suspend fun updateReaction(messageId: String, reaction: Reaction)
 }
 
+class InMemoryMessageStore(
+    initialMessages: List<ChatMessage> = emptyList(),
+) : MessageStore {
+    private val messages = initialMessages.sortedBy { it.createdAtMillis }.toMutableList()
+
+    override suspend fun loadMessages(): List<ChatMessage> {
+        return messages.sortedBy { it.createdAtMillis }
+    }
+
+    override suspend fun saveMessage(message: ChatMessage) {
+        val index = messages.indexOfFirst { it.id == message.id }
+        if (index >= 0) {
+            messages[index] = message
+        } else {
+            messages += message
+        }
+        messages.sortBy { it.createdAtMillis }
+    }
+
+    override suspend fun updateReaction(messageId: String, reaction: Reaction) {
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index >= 0) {
+            messages[index] = messages[index].copy(reaction = reaction)
+        }
+    }
+}
+
 interface ChatRepository {
     suspend fun loadHistory(): List<ChatMessage>
 
@@ -76,6 +103,7 @@ data class ChatUiState(
 class ChatSession(
     initialState: ChatUiState = ChatUiState(),
     private val chatEngine: ChatEngine = MockChatEngine,
+    private val messageStore: MessageStore? = null,
     private val maxContextMessages: Int = 10,
     private val onStateChanged: (ChatUiState) -> Unit = {},
 ) {
@@ -84,6 +112,12 @@ class ChatSession(
 
     fun updateInput(text: String) {
         state = state.copy(inputText = text, errorMessage = null)
+        onStateChanged(state)
+    }
+
+    suspend fun loadHistory() {
+        val history = messageStore?.loadMessages().orEmpty()
+        state = state.copy(messages = history, errorMessage = null)
         onStateChanged(state)
     }
 
@@ -106,28 +140,80 @@ class ChatSession(
             messages = state.messages + userMessage + assistantMessage,
             errorMessage = null,
         )
+        messageStore?.saveMessage(userMessage)
         onStateChanged(state)
 
         val replyResult = chatEngine.generateReply(requestContext)
-        state = if (replyResult.isSuccess) {
-            state.copy(
-                messages = state.messages.replaceMessage(
-                    id = assistantMessage.id,
-                    content = replyResult.getOrThrow(),
-                    status = MessageStatus.SUCCESS,
-                ),
-                errorMessage = null,
+        val finishedAssistantMessage = if (replyResult.isSuccess) {
+            assistantMessage.copy(
+                content = replyResult.getOrThrow(),
+                status = MessageStatus.SUCCESS,
             )
         } else {
-            state.copy(
-                messages = state.messages.replaceMessage(
-                    id = assistantMessage.id,
-                    content = replyResult.exceptionOrNull()?.message ?: "Mock 回复失败",
-                    status = MessageStatus.FAILED,
-                ),
-                errorMessage = "AI 回复失败，请稍后重试",
+            assistantMessage.copy(
+                content = replyResult.exceptionOrNull()?.message ?: "Mock 回复失败",
+                status = MessageStatus.FAILED,
             )
         }
+
+        state = state.copy(
+            messages = state.messages.replaceMessage(finishedAssistantMessage),
+            errorMessage = if (replyResult.isSuccess) null else "AI 回复失败，请稍后重试",
+        )
+        messageStore?.saveMessage(finishedAssistantMessage)
+        onStateChanged(state)
+        return true
+    }
+
+    suspend fun toggleReaction(messageId: String, selected: Reaction): Boolean {
+        val message = state.messages.firstOrNull { it.id == messageId } ?: return false
+        val updatedMessage = message.withReaction(selected)
+        state = state.copy(messages = state.messages.replaceMessage(updatedMessage))
+        messageStore?.updateReaction(messageId, updatedMessage.reaction)
+        onStateChanged(state)
+        return true
+    }
+
+    suspend fun regenerate(messageId: String): Boolean {
+        if (state.isSending) {
+            return false
+        }
+        val messageIndex = state.messages.indexOfFirst { it.id == messageId }
+        if (messageIndex < 0 || state.messages[messageIndex].role != ChatRole.ASSISTANT) {
+            return false
+        }
+
+        val pendingMessage = state.messages[messageIndex].copy(
+            content = "正在思考...",
+            status = MessageStatus.SENDING,
+            reaction = Reaction.NONE,
+        )
+        state = state.copy(
+            messages = state.messages.replaceMessage(pendingMessage),
+            errorMessage = null,
+        )
+        onStateChanged(state)
+
+        val requestContext = state.messages
+            .take(messageIndex)
+            .takeLast(maxContextMessages)
+        val replyResult = chatEngine.generateReply(requestContext)
+        val finishedMessage = if (replyResult.isSuccess) {
+            pendingMessage.copy(
+                content = replyResult.getOrThrow(),
+                status = MessageStatus.SUCCESS,
+            )
+        } else {
+            pendingMessage.copy(
+                content = replyResult.exceptionOrNull()?.message ?: "Mock 回复失败",
+                status = MessageStatus.FAILED,
+            )
+        }
+        state = state.copy(
+            messages = state.messages.replaceMessage(finishedMessage),
+            errorMessage = if (replyResult.isSuccess) null else "AI 回复失败，请稍后重试",
+        )
+        messageStore?.saveMessage(finishedMessage)
         onStateChanged(state)
         return true
     }
@@ -159,14 +245,10 @@ object MockChatEngine : ChatEngine {
     }
 }
 
-private fun List<ChatMessage>.replaceMessage(
-    id: String,
-    content: String,
-    status: MessageStatus,
-): List<ChatMessage> {
+private fun List<ChatMessage>.replaceMessage(updatedMessage: ChatMessage): List<ChatMessage> {
     return map { message ->
-        if (message.id == id) {
-            message.copy(content = content, status = status)
+        if (message.id == updatedMessage.id) {
+            updatedMessage
         } else {
             message
         }

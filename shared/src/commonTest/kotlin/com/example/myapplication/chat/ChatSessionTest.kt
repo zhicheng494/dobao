@@ -23,14 +23,14 @@ class ChatSessionTest {
     fun sendAddsUserMessageAndMockAssistantReply() = runBlocking {
         val session = ChatSession()
 
-        session.updateInput("介绍一下这个项目")
+        session.updateInput("hello")
         val sent = session.send()
 
         assertTrue(sent)
         assertEquals("", session.state.inputText)
         assertEquals(2, session.state.messages.size)
         assertEquals(ChatRole.USER, session.state.messages[0].role)
-        assertEquals("介绍一下这个项目", session.state.messages[0].content)
+        assertEquals("hello", session.state.messages[0].content)
         assertEquals(ChatRole.ASSISTANT, session.state.messages[1].role)
         assertEquals(MessageStatus.SUCCESS, session.state.messages[1].status)
         assertTrue(session.state.messages[1].content.contains("Mock 回复"))
@@ -59,19 +59,19 @@ class ChatSessionTest {
             chatEngine = object : ChatEngine {
                 override suspend fun generateReply(context: List<ChatMessage>): Result<String> {
                     capturedContext = context
-                    return Result.success("远端回复")
+                    return Result.success("remote reply")
                 }
             },
             maxContextMessages = 3,
         )
 
-        session.updateInput("第一轮")
+        session.updateInput("first")
         session.send()
-        session.updateInput("第二轮")
+        session.updateInput("second")
         session.send()
 
         assertEquals(3, capturedContext.size)
-        assertEquals("远端回复", session.state.messages.last().content)
-        assertEquals("第二轮", capturedContext.last().content)
+        assertEquals("remote reply", session.state.messages.last().content)
+        assertEquals("second", capturedContext.last().content)
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,19 +41,31 @@ import com.example.myapplication.chat.ChatMessage
 import com.example.myapplication.chat.ChatRole
 import com.example.myapplication.chat.ChatSession
 import com.example.myapplication.chat.ChatUiState
+import com.example.myapplication.chat.InMemoryMessageStore
 import com.example.myapplication.chat.MessageStatus
+import com.example.myapplication.chat.MessageStore
+import com.example.myapplication.chat.Reaction
 import kotlinx.coroutines.launch
 
 @Composable
-fun ChatApp(chatEngine: ChatEngine) {
+fun ChatApp(
+    chatEngine: ChatEngine,
+    messageStore: MessageStore = InMemoryMessageStore(),
+    onCopyText: (String) -> Unit = {},
+) {
     var uiState by remember { mutableStateOf(ChatUiState()) }
-    val session = remember(chatEngine) {
+    val session = remember(chatEngine, messageStore) {
         ChatSession(
             chatEngine = chatEngine,
+            messageStore = messageStore,
             onStateChanged = { uiState = it },
         )
     }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(session) {
+        session.loadHistory()
+    }
 
     MaterialTheme {
         Surface(
@@ -82,7 +95,20 @@ fun ChatApp(chatEngine: ChatEngine) {
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    ChatContent(uiState = uiState)
+                    ChatContent(
+                        uiState = uiState,
+                        onCopyText = onCopyText,
+                        onReaction = { messageId, reaction ->
+                            coroutineScope.launch {
+                                session.toggleReaction(messageId, reaction)
+                            }
+                        },
+                        onRegenerate = { messageId ->
+                            coroutineScope.launch {
+                                session.regenerate(messageId)
+                            }
+                        },
+                    )
                 }
                 ChatInputBar(
                     uiState = uiState,
@@ -102,7 +128,12 @@ fun ChatApp(chatEngine: ChatEngine) {
 }
 
 @Composable
-private fun ChatContent(uiState: ChatUiState) {
+private fun ChatContent(
+    uiState: ChatUiState,
+    onCopyText: (String) -> Unit,
+    onReaction: (String, Reaction) -> Unit,
+    onRegenerate: (String) -> Unit,
+) {
     if (uiState.messages.isEmpty()) {
         EmptyChatState()
         return
@@ -119,7 +150,12 @@ private fun ChatContent(uiState: ChatUiState) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(uiState.messages, key = { it.id }) { message ->
-            MessageBubble(message = message)
+            MessageBubble(
+                message = message,
+                onCopyText = onCopyText,
+                onReaction = onReaction,
+                onRegenerate = onRegenerate,
+            )
         }
         uiState.errorMessage?.let { errorMessage ->
             item {
@@ -150,7 +186,7 @@ private fun EmptyChatState() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "输入问题后，消息会进入聊天列表；已支持远端大模型配置，未配置 API 时使用 Mock 回复兜底。",
+            text = "输入问题后，消息会进入聊天列表；未配置 API 时使用 Mock 回复兜底。",
             color = Color(0xFF646A73),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
@@ -159,7 +195,12 @@ private fun EmptyChatState() {
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
+private fun MessageBubble(
+    message: ChatMessage,
+    onCopyText: (String) -> Unit,
+    onReaction: (String, Reaction) -> Unit,
+    onRegenerate: (String) -> Unit,
+) {
     val isUser = message.role == ChatRole.USER
     val bubbleColor = when {
         message.status == MessageStatus.FAILED -> Color(0xFFFFECEC)
@@ -172,25 +213,61 @@ private fun MessageBubble(message: ChatMessage) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
     ) {
-        Column(
-            modifier = Modifier
-                .sizeIn(maxWidth = 300.dp)
-                .background(bubbleColor, RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Text(
-                text = message.content,
-                color = textColor,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (message.status == MessageStatus.FAILED) {
-                Spacer(modifier = Modifier.height(6.dp))
+        Column(horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
+            Column(
+                modifier = Modifier
+                    .sizeIn(maxWidth = 300.dp)
+                    .background(bubbleColor, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
                 Text(
-                    text = "回复失败",
-                    color = Color(0xFFC9353B),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = message.content,
+                    color = textColor,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (message.status == MessageStatus.FAILED) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "回复失败",
+                        color = Color(0xFFC9353B),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+            if (!isUser && message.status != MessageStatus.SENDING) {
+                MessageActions(
+                    message = message,
+                    onCopyText = onCopyText,
+                    onReaction = onReaction,
+                    onRegenerate = onRegenerate,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun MessageActions(
+    message: ChatMessage,
+    onCopyText: (String) -> Unit,
+    onReaction: (String, Reaction) -> Unit,
+    onRegenerate: (String) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = { onCopyText(message.content) }) {
+            Text("复制")
+        }
+        TextButton(onClick = { onReaction(message.id, Reaction.LIKED) }) {
+            Text(if (message.reaction == Reaction.LIKED) "已赞" else "点赞")
+        }
+        TextButton(onClick = { onReaction(message.id, Reaction.DISLIKED) }) {
+            Text(if (message.reaction == Reaction.DISLIKED) "已踩" else "点踩")
+        }
+        TextButton(onClick = { onRegenerate(message.id) }) {
+            Text("重新回复")
         }
     }
 }
