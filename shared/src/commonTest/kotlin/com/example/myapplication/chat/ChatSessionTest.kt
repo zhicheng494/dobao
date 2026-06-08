@@ -74,4 +74,26 @@ class ChatSessionTest {
         assertEquals("remote reply", session.state.messages.last().content)
         assertEquals("second", capturedContext.last().content)
     }
+
+    @Test
+    fun sendImmediatelyClearsInputAndDisablesAnotherSendWhileWaiting() = runBlocking {
+        val states = mutableListOf<ChatUiState>()
+        val session = ChatSession(
+            chatEngine = object : ChatEngine {
+                override suspend fun generateReply(context: List<ChatMessage>): Result<String> {
+                    assertEquals("", states.last().inputText)
+                    assertFalse(states.last().canSend)
+                    return Result.success("remote reply")
+                }
+            },
+            onStateChanged = { states += it },
+        )
+
+        session.updateInput("hello")
+        assertTrue(session.send())
+
+        val sendingState = states.first { it.messages.any { message -> message.status == MessageStatus.SENDING } }
+        assertEquals("", sendingState.inputText)
+        assertFalse(sendingState.canSend)
+    }
 }

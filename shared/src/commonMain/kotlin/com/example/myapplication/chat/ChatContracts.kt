@@ -130,7 +130,7 @@ class ChatSession(
         val userMessage = newMessage(ChatRole.USER, text)
         val assistantMessage = newMessage(
             role = ChatRole.ASSISTANT,
-            content = "正在思考...",
+            content = THINKING_TEXT,
             status = MessageStatus.SENDING,
             nextIndex = state.messages.size + 2,
         )
@@ -144,21 +144,10 @@ class ChatSession(
         onStateChanged(state)
 
         val replyResult = chatEngine.generateReply(requestContext)
-        val finishedAssistantMessage = if (replyResult.isSuccess) {
-            assistantMessage.copy(
-                content = replyResult.getOrThrow(),
-                status = MessageStatus.SUCCESS,
-            )
-        } else {
-            assistantMessage.copy(
-                content = replyResult.exceptionOrNull()?.message ?: "Mock 回复失败",
-                status = MessageStatus.FAILED,
-            )
-        }
-
+        val finishedAssistantMessage = assistantMessage.withReplyResult(replyResult)
         state = state.copy(
             messages = state.messages.replaceMessage(finishedAssistantMessage),
-            errorMessage = if (replyResult.isSuccess) null else "AI 回复失败，请稍后重试",
+            errorMessage = if (replyResult.isSuccess) null else REPLY_ERROR_TEXT,
         )
         messageStore?.saveMessage(finishedAssistantMessage)
         onStateChanged(state)
@@ -184,7 +173,7 @@ class ChatSession(
         }
 
         val pendingMessage = state.messages[messageIndex].copy(
-            content = "正在思考...",
+            content = THINKING_TEXT,
             status = MessageStatus.SENDING,
             reaction = Reaction.NONE,
         )
@@ -198,20 +187,10 @@ class ChatSession(
             .take(messageIndex)
             .takeLast(maxContextMessages)
         val replyResult = chatEngine.generateReply(requestContext)
-        val finishedMessage = if (replyResult.isSuccess) {
-            pendingMessage.copy(
-                content = replyResult.getOrThrow(),
-                status = MessageStatus.SUCCESS,
-            )
-        } else {
-            pendingMessage.copy(
-                content = replyResult.exceptionOrNull()?.message ?: "Mock 回复失败",
-                status = MessageStatus.FAILED,
-            )
-        }
+        val finishedMessage = pendingMessage.withReplyResult(replyResult)
         state = state.copy(
             messages = state.messages.replaceMessage(finishedMessage),
-            errorMessage = if (replyResult.isSuccess) null else "AI 回复失败，请稍后重试",
+            errorMessage = if (replyResult.isSuccess) null else REPLY_ERROR_TEXT,
         )
         messageStore?.saveMessage(finishedMessage)
         onStateChanged(state)
@@ -232,6 +211,26 @@ class ChatSession(
             status = status,
             createdAtMillis = nextIndex.toLong(),
         )
+    }
+
+    private fun ChatMessage.withReplyResult(result: Result<String>): ChatMessage {
+        return if (result.isSuccess) {
+            copy(
+                content = result.getOrThrow(),
+                status = MessageStatus.SUCCESS,
+            )
+        } else {
+            copy(
+                content = result.exceptionOrNull()?.message ?: MOCK_ERROR_TEXT,
+                status = MessageStatus.FAILED,
+            )
+        }
+    }
+
+    private companion object {
+        const val THINKING_TEXT = "正在思考..."
+        const val REPLY_ERROR_TEXT = "AI 回复失败，请稍后重试"
+        const val MOCK_ERROR_TEXT = "Mock 回复失败"
     }
 }
 

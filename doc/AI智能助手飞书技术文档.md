@@ -526,4 +526,33 @@ flowchart TD
 - 飞书技术文档。
 - README。
 - 本地 PRD、排期规划和架构设计文档。
+---
 
+# Part 5：当前实现落地说明
+
+## 5.1 Day5 UI 打磨结果
+
+- `shared/src/commonMain/kotlin/com/example/myapplication/App.kt` 承载 CMP 聊天主页面，保持标题区、消息列表和底部输入区三段式结构。
+- 页面背景调整为浅灰工作区，消息气泡使用用户右侧蓝色、AI 左侧白色、失败浅红色的视觉区分。
+- 消息气泡设置稳定最大宽度和异形圆角，长文本在气泡内自然换行，避免撑出屏幕。
+- 底部输入区增加 `imePadding()` 和 `navigationBarsPadding()`，键盘弹起和系统导航栏场景下不遮挡输入区。
+- AI 消息操作区使用可换行布局，复制、点赞、点踩、重新回复在窄屏下可自动换行。
+- 发送按钮禁用态颜色与可用态区分，发送期间 `ChatUiState.canSend` 为 false，避免快速重复发送。
+
+## 5.2 文档骨架状态
+
+- Part 1 已覆盖需求理解、技术选型、总体实现思路、MVP 功能、端智能方案、性能优化空间和 AI 辅助说明。
+- Part 2 已包含分层架构、KMP Source Set 结构、核心类图和数据模型关系图。
+- Part 3 已包含发送消息、发送失败、历史恢复、点赞点踩、重新回复和左右手识别流程图。
+- Part 4 已包含交付优先级、逐日排期、模块拆分、测试计划、风险缓冲和最终交付物。
+
+## 5.3 当前代码与文档差异
+
+- 架构文档建议本地存储使用 SQLDelight；当前 Android Demo 为降低构建风险，先使用 `MessageStore` 抽象加 `SharedPreferences` JSON 实现。
+- 该实现仍保留 KMP/CMP 边界：`ChatSession` 和 UI 依赖 `MessageStore` 接口，后续可以替换为 SQLDelight 实现而不改业务调用方式。
+- 技术文档中的 `ChatViewModel` 在当前 Demo 中由轻量 `ChatSession` 承担同类职责，后续接入更复杂状态流时可平滑升级。
+
+## 5.4 Day5 验证记录
+
+- `:shared:testAndroidHostTest` 通过，覆盖空文本、Mock 成功/失败、上下文裁剪、发送中防重复、历史恢复、互动持久化和重新回复顺序。
+- `:app:assembleDebug` 通过，证明 Android 端平台能力和 CMP UI 可编译打包。

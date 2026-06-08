@@ -4,11 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -70,29 +74,21 @@ fun ChatApp(
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF7F8FA),
+            color = Color(0xFFF5F6F8),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
             ) {
-                Text(
-                    text = "AI 智能助手",
-                    color = Color(0xFF1F2329),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "随时开始一次新的对话",
-                    color = Color(0xFF646A73),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                ChatHeader()
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     ChatContent(
@@ -124,6 +120,24 @@ fun ChatApp(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChatHeader() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "AI 智能助手",
+            color = Color(0xFF1F2329),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "连续追问、历史恢复和消息互动已就绪",
+            color = Color(0xFF646A73),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -163,7 +177,9 @@ private fun ChatContent(
                     text = errorMessage,
                     color = Color(0xFFC9353B),
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
                     textAlign = TextAlign.Center,
                 )
             }
@@ -208,6 +224,12 @@ private fun MessageBubble(
         else -> Color.White
     }
     val textColor = if (isUser) Color.White else Color(0xFF1F2329)
+    val bubbleShape = RoundedCornerShape(
+        topStart = 16.dp,
+        topEnd = 16.dp,
+        bottomStart = if (isUser) 16.dp else 4.dp,
+        bottomEnd = if (isUser) 4.dp else 16.dp,
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -216,8 +238,8 @@ private fun MessageBubble(
         Column(horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
             Column(
                 modifier = Modifier
-                    .sizeIn(maxWidth = 300.dp)
-                    .background(bubbleColor, RoundedCornerShape(16.dp))
+                    .sizeIn(minWidth = 48.dp, maxWidth = 304.dp)
+                    .background(bubbleColor, bubbleShape)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -246,6 +268,7 @@ private fun MessageBubble(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessageActions(
     message: ChatMessage,
@@ -253,9 +276,12 @@ private fun MessageActions(
     onReaction: (String, Reaction) -> Unit,
     onRegenerate: (String) -> Unit,
 ) {
-    Row(
+    FlowRow(
+        modifier = Modifier
+            .sizeIn(maxWidth = 304.dp)
+            .padding(top = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         TextButton(onClick = { onCopyText(message.content) }) {
             Text("复制")
@@ -295,9 +321,8 @@ private fun ChatInputBar(
             placeholder = {
                 Text("给 AI 智能助手发送消息")
             },
-            enabled = true,
             minLines = 1,
-            maxLines = 4,
+            maxLines = 5,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Button(
@@ -305,6 +330,7 @@ private fun ChatInputBar(
             enabled = uiState.canSend,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF2F6BFF),
+                disabledContainerColor = Color(0xFFBCC4D6),
                 disabledContentColor = Color.White,
             ),
         ) {
