@@ -108,6 +108,38 @@ class ChatPersistenceTest {
     }
 
     @Test
+    fun regenerateEmitsSendingStateBeforeFinalReply() = runBlocking {
+        val store = InMemoryMessageStore()
+        val history = listOf(
+            testMessage(id = "user-1", role = ChatRole.USER, content = "first", createdAtMillis = 1L),
+            testMessage(id = "assistant-2", role = ChatRole.ASSISTANT, content = "old", createdAtMillis = 2L),
+        )
+        history.forEach { store.saveMessage(it) }
+        val states = mutableListOf<ChatUiState>()
+        val session = ChatSession(
+            messageStore = store,
+            chatEngine = object : ChatEngine {
+                override suspend fun generateReply(context: List<ChatMessage>): Result<String> {
+                    return Result.success("new")
+                }
+            },
+            onStateChanged = { states += it },
+        )
+        session.loadHistory()
+
+        assertTrue(session.regenerate("assistant-2"))
+
+        assertTrue(
+            states.any { state ->
+                state.messages.any { message ->
+                    message.id == "assistant-2" && message.status == MessageStatus.SENDING
+                }
+            },
+        )
+        assertEquals("new", session.state.messages.last().content)
+    }
+
+    @Test
     fun regenerateIgnoresUserMessage() = runBlocking {
         val store = InMemoryMessageStore()
         val user = testMessage(id = "user-1", role = ChatRole.USER, content = "first")

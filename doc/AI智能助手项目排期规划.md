@@ -147,7 +147,7 @@
 
 - 实现远端 `ChatEngine`。
 - 封装请求参数、响应解析和错误处理。
-- 支持携带最近 N 条上下文完成连续追问。
+- 支持携带最近 N 条上下文完成历史记忆。
 - 处理超时、网络失败、空回复和鉴权失败。
 - 使用本地配置管理 API key，避免提交到仓库。
 - 将 mock 回复切换为真实 API 回复。
@@ -298,7 +298,7 @@
 - 普通文本可以发送并上屏。
 - AI 可以返回文本回复。
 - AI 回复失败时展示失败状态。
-- 连续追问能够使用上下文。
+- 对话能够使用上下文。
 - 快速连续点击发送不会产生异常状态。
 
 ### 5.2 历史记录测试
@@ -320,7 +320,7 @@
 
 - 左手识别结果可以调整发送按钮到左侧。
 - 右手识别结果可以调整发送按钮到右侧。
-- 未知状态下使用默认布局。
+- 初始未知状态使用右手默认布局；运行中再次识别到未知时不覆盖当前已识别的左手或右手状态。
 - 模型或识别逻辑失败时不影响聊天。
 - 手动兜底开关可用。
 
@@ -416,7 +416,7 @@
 - 实现 Android 侧 `OpenAiCompatibleChatEngine`，支持 OpenAI 兼容 Chat Completions 请求格式。
 - 从 `local.properties` 读取 `ai.api.url`、`ai.api.key`、`ai.api.model`，并通过 `BuildConfig` 注入 App。
 - 增加 `INTERNET` 权限，允许 Android App 发起远端请求。
-- 支持最近 N 条上下文传入远端引擎，用于连续追问。
+- 支持最近 N 条上下文传入远端引擎，用于对话记忆。
 - 增加发送中状态，发送期间按钮不可重复点击，AI 气泡显示“正在思考...”。
 - 处理鉴权失败、HTTP 失败、超时、网络异常和空回复，并在 UI 中展示失败态。
 - 新增 `ChatSessionTest` 用例，覆盖远端引擎上下文裁剪和回复替换。
@@ -438,7 +438,8 @@
 - 采用 TDD 方式新增 `ChatPersistenceTest`，覆盖历史加载、消息保存、失败消息保存、点赞点踩互斥持久化、重新回复顺序和非法重新回复拦截。
 - 在 shared common 层扩展 `ChatSession`，支持 `loadHistory()`、`toggleReaction()` 和 `regenerate()`，并通过 `MessageStore` 保存用户消息、AI 消息和互动状态。
 - 新增 `InMemoryMessageStore`，用于 common 测试和无平台存储时的兜底，保持 KMP/CMP 可迁移结构。
-- Android 端新增 `AndroidMessageStore`，使用 `SharedPreferences` + JSON 持久化单会话消息，支持 App 重启后恢复历史。
+- Android 端新增 `AndroidMessageStore`，当前已改为使用 SQLite 持久化单会话消息，支持 App 重启后恢复历史。
+- SQLite 首次启用时兼容迁移旧版 `SharedPreferences` + JSON 消息，避免升级后历史记录丢失。
 - `MainActivity` 接入 Android 剪贴板，AI 消息操作区支持复制消息文本。
 - Compose UI 增加 AI 消息操作区，支持复制、点赞、点踩和重新回复。
 - 重新回复复用原 AI 消息 id 和位置，不追加错序消息；失败时保存失败态，成功时替换为新回复。
@@ -452,14 +453,14 @@
 当前状态：
 
 - Day4 验收项“kill app 后再次打开仍能查看历史聊天”“点赞、点踩状态重启后仍保留”“复制功能可用”“重新回复不会破坏上下文顺序”已在代码路径中完成。
-- 当前持久化使用轻量 Android 本地实现，后续如需要 SQLDelight，可在不改 `ChatSession` 和 UI 调用方式的前提下替换 `MessageStore` 实现。
+- 当前持久化使用 Android SQLite 本地实现，后续如需要 SQLDelight 或分页查询，可在不改 `ChatSession` 和 UI 调用方式的前提下替换 `MessageStore` 实现。
 ### 2026-06-08 Day5 UI 打磨与技术文档骨架
 
 已完成内容：
 
 - 打磨 `ChatApp` 主页面结构，保留标题区、消息区、输入区三段式布局，整体背景调整为浅灰录屏友好风格。
 - 优化用户消息、AI 消息和失败消息的气泡颜色、最大宽度、圆角和间距，提升视觉区分度。
-- 输入区增加 `imePadding()` 与 `navigationBarsPadding()`，适配键盘弹起和系统导航栏场景。
+- 输入区保留 `navigationBarsPadding()` 适配系统导航栏；后续移除重复 `imePadding()`，避免键盘弹起后出现过大空白。
 - 长文本输入支持 5 行显示，消息气泡保持最大宽度并自然换行，降低窄屏溢出风险。
 - AI 消息操作区改为可换行布局，复制、点赞、点踩、重新回复按钮在常见屏幕尺寸下不易拥挤。
 - 统一 shared 层展示文案，修复录屏可见的乱码文本。
@@ -476,3 +477,157 @@
 
 - Day5 验收项“聊天主页面达到可录屏展示水平”“技术文档已经有完整目录和主要图”“常见屏幕尺寸下没有明显布局问题”已通过代码结构、文档内容和构建验证完成。
 - 常见屏幕尺寸的最终视觉确认仍建议在 Android Studio Emulator 中录屏前人工看一遍；当前代码已完成键盘避让、长文本和按钮换行的主要防护。
+
+### 2026-06-09 Day6 端智能最小闭环
+
+已完成内容：
+
+- 保留 common 层 `HandPreferenceDetector` 接口，并新增 `UnknownHandPreferenceDetector` 作为无平台能力时的安全兜底。
+- 新增 `HandPreferenceHeuristic`，根据触摸坐标累计判断偏左手或偏右手，中间区域保持未知；后续采样范围已从输入区扩展为整页轨迹。
+- Android 端新增 `AndroidHandPreferenceDetector`，接入 `org.tensorflow:tensorflow-lite` 和 OHR `mymodel.tflite`，通过 9 个触摸样本组成模型输入并输出左右手识别结果。
+- `AndroidHandPreferenceDetector` 继续通过 `SharedPreferences` 读取和保存端智能手动覆盖结果。
+- `ChatApp` 标题区展示端智能状态，支持自动识别、左手覆盖、右手覆盖三种选择。
+- 输入区根据自动识别或手动覆盖后的 `HandPreference.LEFT` 将发送按钮移动到左侧；右手和未知状态保持右侧默认布局。
+- 模型加载失败、样本不足、置信度不足或识别结果未知时回退到启发式，聊天输入、发送、历史、复制、点赞点踩和重新回复主流程不受影响。
+- 更新 README 和飞书技术文档，说明当前输入、输出、部署方式和限制。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day6 验收项“App 内能看到端智能对 UI 的实际影响”“识别失败时聊天主流程仍可正常使用”“技术文档能说明模型输入、输出、部署方式和限制”已通过最小可演示逻辑完成。
+- 当前版本已引入 OHR TFLite 模型；采样范围已扩展为整页触摸/滑动轨迹，但与 OHR 原始采集任务仍不完全一致，识别精度需要真机录屏前做人工验证。
+
+### 2026-06-09 Day7 进阶功能与稳定性补强
+
+已完成内容：
+
+- AI 消息操作区新增“播报”按钮，Android 端使用系统 `TextToSpeech` 播放 AI 回复文本。
+- TTS 初始化失败、中文语音包不可用或文本为空时静默跳过，不影响聊天主流程。
+- 文本聊天新增可选流式回复：远端 API 配置 `ai.api.streaming=true` 后，请求体携带 `stream=true`，Android 端解析 SSE `delta.content` 并增量更新 AI 气泡。
+- 输入区新增“生图关 / 生图开”开关，接入 OpenAI 兼容生图接口；开启后点击同一个发送按钮走生图链路，生图成功后 AI 消息展示图片地址，失败时展示失败态消息。
+- 输入区新增“联网关 / 联网开”按钮，联网开启后先调用配置型搜索 API，再把搜索结果摘要交给文本模型回答。
+- 生图开关和联网开关当前互斥，打开一个会关闭另一个，避免一次发送同时触发搜索增强和生图接口。
+- 保持复制、点赞、点踩、重新回复、历史恢复和端智能联动路径不变，降低回归风险。
+- 远端聊天继续使用 OpenAI 兼容 `ChatEngine`，可通过豆包/火山方舟 OpenAI 兼容接口配置真实外部模型能力；生图能力也可接外部兼容 API。
+- README 补充豆包/火山方舟、流式回复、生图和联网搜索配置示例，强调 API key 只放在本机 `local.properties`。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day7 验收项“至少一个进阶功能可稳定演示”“进阶功能失败时不影响文本聊天主流程”已完成；TTS、流式回复、生图、联网搜索入口均已接入。
+- App 连续 15 分钟使用仍建议在真机录屏前人工做一轮，但当前代码路径没有新增阻塞式循环或主线程网络请求。
+
+### 2026-06-09 Day7 后续联网与交互稳定性完善
+
+已完成内容：
+
+- 明确联网能力采用 App 侧搜索增强方案：联网按钮开启后先调用 `WebSearchEngine`，再把搜索结果摘要作为上下文交给 `ChatEngine`，不把联网作为通用聊天模型参数强行传入。
+- 通用搜索继续支持 GET 查询和 `{query}` 占位符；火山引擎联网搜索 endpoint `https://open.feedcoopapi.com/search_api/web_search` 自动走 POST JSON。
+- 火山联网搜索请求使用 `Authorization: Bearer <web.search.api.key>`，请求体包含 `Query`、`SearchType=web`、`Count=5`；README 已补充配置示例。
+- 左右手识别从输入区点击扩展为整页触摸/滑动轨迹，更接近 OHR 原项目轨迹输入场景。
+- 自动左右手识别增加连续 3 次一致结果的稳定判定，短暂误判只缓存不切换，手动左手/右手仍强锁定。
+- 输入区重排为上一行“联网/生图”两个模式开关，下一行消息框 3/4、发送按钮 1/4；修复键盘弹出后输入区和键盘之间间距过大的问题。
+- 调整整页触摸轨迹监听到 `PointerEventPass.Final`，避免轨迹采样抢先处理触摸而干扰“重新回复”等按钮点击。
+- 补充重新回复状态测试，确保点击后原 AI 消息先进入 `SENDING`，再原位替换为新回复。
+
+验证结果：
+
+- `:app:assembleDebug` 通过。
+- `:shared:testAndroidHostTest` 通过。
+
+当前状态：
+
+- 联网搜索已有真实火山 WebSearch API 配置路径，用户只需在本机 `local.properties` 填写 `web.search.api.url` 和 `web.search.api.key`。
+- 真实联网质量仍依赖火山联网搜索 key、额度、网络环境和返回结构；若失败，只影响本次联网请求，普通聊天和历史记录不受影响。
+
+### 2026-06-10 Day8 真实 API 联调与图片展示收尾
+
+已完成内容：
+
+- 使用本机 `local.properties` 中的火山方舟配置完成真实接口联调，普通远端聊天已能返回真实模型回复。
+- 文本模型兼容火山方舟 Responses API，`/api/v3/responses` 请求体使用 `input`，流式响应解析 `response.output_text.delta`；仍保留 Chat Completions 兼容路径。
+- 火山联网搜索请求体按实际示例补齐 `Filter`、`NeedSummary`、`TimeRange` 和 `QueryControl`，并增强嵌套 JSON 结果解析，联网回答可带来源链接。
+- 生图请求体按火山方舟 `images/generations` 示例补齐 `sequential_image_generation`、`stream`、`watermark`，尺寸使用 `2K`，真实生图接口已成功返回图片地址。
+- shared UI 接入 Coil，生图成功后 AI 气泡直接显示图片，不再把长 URL 展示给用户；复制按钮仍可复制原始图片链接。
+- 生图回复的“重新回复”已改为复用原生图提示词调用 `ImageGenerationEngine`，避免误走文本聊天模型；普通文本重新回复路径保持不变。
+- 追问建议已调整为主回复 API 一次带回：主回复请求追加格式指令，模型在正文末尾输出 `追问建议：` 两行；会话层解析正文和追问，未解析到时才使用本地兜底，不再单独调用追问 API。
+- 重新回复完成后不再额外调用 `refreshLatestFollowUpSuggestions()`，避免原位替换消息再次出现本地兜底追问。
+- 真机 `MAA-AN10` 已验证普通聊天、联网搜索、生图返回、图片直显和历史图片消息加载。
+
+验证结果：
+
+- `:app:assembleDebug` 通过。
+- `:shared:testAndroidHostTest` 通过。
+- `:shared:testAndroidHostTest` 已覆盖生图回复重新生成时继续调用生图引擎。
+- `:shared:testAndroidHostTest` 已覆盖从主回复解析追问建议，以及主回复未带追问时使用本地兜底且不调用追问接口。
+- 构建过程中 Kotlin daemon 曾出现增量缓存关闭警告，shared 产物缓存曾需 `--rerun-tasks :shared:compileAndroidMain` 强制刷新；刷新后最终成功，不影响 APK 产物。
+
+当前状态：
+
+- Day8 收尾目标“真实 API 可演示、联网/生图可跑通、文档同步记录”已完成。
+- 录屏前建议再人工检查一次 `local.properties` 不会出现在画面或提交内容中。
+
+### 2026-06-10 Day8 发送模式交互调整
+
+已完成内容：
+
+- 将生图入口从独立发送按钮改为“生图关 / 生图开”模式开关。
+- 生图模式开启后复用同一个发送按钮，`ChatSession.send(enableImageGeneration = true)` 转入 `ImageGenerationEngine`。
+- 生图开关与联网开关当前互斥；打开生图会关闭联网，打开联网会关闭生图，避免同一次发送同时进入两条接口链路。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+### 2026-06-11 Day9 P3 语音输入落地
+
+已完成内容：
+
+- 输入区新增“语音 / 停止”入口，点击后开始录音，再次点击停止录音并触发识别。
+- Android 端使用 `MediaRecorder` 录制 m4a 文件，新增 `RECORD_AUDIO` 权限申请，不再依赖 Google 系统语音输入。
+- 新增 `SpeechAsrEngine`、`VoiceRecorder` 和火山引擎录音文件识别大模型接入实现；识别成功后将文本追加到输入框，由用户确认后再发送。
+- 新增 `speech.asr.app.key`、`speech.asr.access.key`、`speech.asr.resource.id`、`speech.asr.uid`、`speech.asr.submit.url`、`speech.asr.query.url` 本地配置项。
+- 未配置语音识别、录音权限被拒绝、识别失败或网络失败时只影响本次语音输入，不影响普通聊天、联网、生图、图片输入和历史记录。
+
+验证结果：
+
+- `:shared:testAndroidHostTest` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- P3 语音输入已具备可演示闭环；真实识别效果依赖火山语音 key、额度、网络和接口返回结构。
+
+### 2026-06-11 Day10 豆包 UI 对齐与图片交互完善
+
+已完成内容：
+
+- 聊天主界面进一步对齐豆包样式，标题展示“豆包 / 内容由 AI 生成”，界面不再提供端智能手动选择按钮。
+- 端智能左右手识别只按自动识别结果调整输入区布局：初始 `UNKNOWN` 按右手默认布局展示，运行中再次识别到 `UNKNOWN` 时不覆盖当前已识别的左手或右手状态。
+- 自动识别增加触摸侧约束，右侧触摸不会因模型偶发 `LEFT` 结果直接把按钮切到左侧，左侧触摸也不会因偶发 `RIGHT` 结果直接切到右侧，减少按钮横跳。
+- 输入区保留“联网 / AI 生图”文字按钮；图片、语音、发送三个图标按钮组合在一起，并根据左右手识别结果整体移动到输入框左侧或右侧。
+- 输入区交互细节继续打磨：联网或 AI 生图选中后使用蓝色边框、蓝色文字和浅蓝背景；图片、语音、发送按钮缩小并收紧间距，输入框扩大到剩余宽度，使“发消息或按住说话...”保持单行。
+- AI 回复展示层增加轻量文本规范化，去除行首 `###`、`**加粗**`、`__加粗__` 等 Markdown 标记，并将行首 `*` 列表转为圆点；该处理只影响展示、复制和播报，不改原始消息内容。
+- AI 消息操作区调整为同一行图标按钮，点赞和点踩通过选中态颜色区分；生图结果不展示复制和播报按钮，仅保留点赞、点踩和重新生成。
+- 选择图片后展示快捷输入提示，包括“这是什么”“图片配文”“提取图中文字”“翻译图片”，点击后填入输入框。
+- 用户发送图片和模型生成图片均支持点击放大、再次点击还原；长按图片会保存到系统图片库，兼容 `content://`、`data:` 和网络图片地址。
+- 输入区、消息操作区和图片移除按钮统一抽象为图标入口，发送键使用居中的单箭头图标。
+- 空状态移除“输入问题后，消息会进入聊天列表；未配置 API 时使用 Mock 回复兜底。”说明文案，降低演示界面噪音。
+
+验证结果：
+
+- `:shared:compileAndroidMain` 通过。
+- `:app:assembleDebug` 通过。
+
+当前状态：
+
+- Day10 UI 对齐和图片交互收尾已完成；后续只建议修复阻塞问题，不再新增高风险能力。

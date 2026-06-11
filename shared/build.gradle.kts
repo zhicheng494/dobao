@@ -19,7 +19,11 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.runtime)
             implementation(compose.ui)
+            implementation(libs.coil.compose)
             implementation(libs.kotlinx.coroutines.core)
+        }
+        androidMain.dependencies {
+            implementation(libs.coil.network.okhttp)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

@@ -47,6 +47,91 @@ class ChatContractsTest {
         assertEquals(message.createdAtMillis, updated.createdAtMillis)
     }
 
+    @Test
+    fun handPreferenceHeuristicDetectsLeftAfterRepeatedLeftTouches() {
+        val detector = HandPreferenceHeuristic()
+            .recordTouch(x = 10f, width = 100f)
+            .recordTouch(x = 20f, width = 100f)
+
+        assertEquals(HandPreference.LEFT, detector.detect())
+    }
+
+    @Test
+    fun handPreferenceHeuristicDetectsRightAfterRepeatedRightTouches() {
+        val detector = HandPreferenceHeuristic()
+            .recordTouch(x = 90f, width = 100f)
+            .recordTouch(x = 80f, width = 100f)
+
+        assertEquals(HandPreference.RIGHT, detector.detect())
+    }
+
+    @Test
+    fun handPreferenceHeuristicKeepsUnknownForCenterTouches() {
+        val detector = HandPreferenceHeuristic()
+            .recordTouch(x = 50f, width = 100f)
+            .recordTouch(x = 52f, width = 100f)
+
+        assertEquals(HandPreference.UNKNOWN, detector.detect())
+    }
+
+    @Test
+    fun handPreferenceHeuristicRequiresRepeatedDirectionalTouches() {
+        val detector = HandPreferenceHeuristic()
+            .recordTouch(x = 10f, width = 100f)
+
+        assertEquals(HandPreference.UNKNOWN, detector.detect())
+    }
+
+    @Test
+    fun handPreferenceStabilizerRequiresThreeMatchingResultsBeforeSwitching() {
+        var stabilizer = HandPreferenceStabilizer()
+        var preference = HandPreference.RIGHT
+
+        repeat(2) {
+            val stabilization = stabilizer.record(
+                result = HandPreference.LEFT,
+                current = preference,
+            )
+            stabilizer = stabilization.stabilizer
+            preference = stabilization.preference
+        }
+
+        assertEquals(HandPreference.RIGHT, preference)
+
+        val stabilization = stabilizer.record(
+            result = HandPreference.LEFT,
+            current = preference,
+        )
+
+        assertEquals(HandPreference.LEFT, stabilization.preference)
+    }
+
+    @Test
+    fun handPreferenceStabilizerResetsWhenResultMatchesCurrentPreference() {
+        var stabilizer = HandPreferenceStabilizer()
+        var preference = HandPreference.LEFT
+
+        repeat(2) {
+            val stabilization = stabilizer.record(
+                result = HandPreference.RIGHT,
+                current = preference,
+            )
+            stabilizer = stabilization.stabilizer
+            preference = stabilization.preference
+        }
+
+        val reset = stabilizer.record(
+            result = HandPreference.LEFT,
+            current = preference,
+        )
+        val next = reset.stabilizer.record(
+            result = HandPreference.RIGHT,
+            current = reset.preference,
+        )
+
+        assertEquals(HandPreference.LEFT, next.preference)
+    }
+
     private fun assistantMessage(reaction: Reaction = Reaction.NONE): ChatMessage {
         return ChatMessage(
             id = "a1",
